@@ -3,6 +3,24 @@ title = "Awards and Academic Recognition"
 description = "Selected academic, research, and public-service honors."
 
 [[items]]
+title = "Selected for In-Person Presentation, IRSPM Conference"
+subtitle = "International Research Society for Public Management (IRSPM)"
+date = "2027"
+content = "Paper accepted for in-person presentation at the 2027 IRSPM Conference."
+
+[[items]]
+title = "Selected for In-Person Presentation, ASPA Annual Conference"
+subtitle = "American Society for Public Administration (ASPA)"
+date = "2027"
+content = "Paper accepted for in-person presentation at the 2027 ASPA Annual Conference."
+
+[[items]]
+title = "Excellent Paper Award, 12th China Public Administration Annual Conference"
+subtitle = "South China University of Technology"
+date = "2026"
+content = "Co-authored paper recognized as one of 12 excellent papers at the 12th China Public Administration Annual Conference."
+
+[[items]]
 title = "Selected Participant, 9th Tsinghua University Young Scholars Forum on Public Administration"
 subtitle = "Tsinghua University"
 date = "2026"
