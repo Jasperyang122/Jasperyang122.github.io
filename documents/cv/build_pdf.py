@@ -1,8 +1,4 @@
-"""Build the English CV in the academic layout supplied in WONGMYH-CV.pdf.
-
-Content comes only from cv.md and the site's identity/contact configuration.
-The reference controls typography and layout, not biographical claims.
-"""
+"""Build the public-facing academic CV from cv.md and the site configuration."""
 from pathlib import Path
 from xml.sax.saxutils import escape
 import argparse
@@ -11,54 +7,56 @@ import re
 import tomllib
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
-    BaseDocTemplate, Frame, KeepTogether, PageTemplate, Paragraph,
-    Spacer, Table, TableStyle,
+    BaseDocTemplate, Frame, HRFlowable, KeepTogether, PageBreak, PageTemplate,
+    Paragraph, Spacer, Table, TableStyle,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE_W, PAGE_H = 595.32, 841.92
-LEFT, RIGHT, TOP, BOTTOM = 73.1, 40.0, 72.0, 54.0
+LEFT, RIGHT, TOP, BOTTOM = 52.0, 52.0, 52.0, 61.0
 WIDTH = PAGE_W - LEFT - RIGHT
-LINK_COLOR = '#0000FF'
+DEFAULT_UPDATED = '2026-12-11'
+DEFAULT_OUTPUT = ROOT / 'public/cv/Jielun-Yang-CV-Website-2026-12-11.pdf'
+SITE_URL = 'https://jasperyang122.github.io/'
+INK = colors.HexColor('#202932')
+HEADING = colors.HexColor('#182E40')
+MUTED = colors.HexColor('#465868')
+LINE = colors.HexColor('#C4CFD8')
+LINK_COLOR = '#24577C'
 
 
 def make_styles():
-    body = ParagraphStyle('Body', fontName='CVTimes', fontSize=12, leading=13.8,
-                          alignment=TA_LEFT, spaceAfter=13.8,
+    body = ParagraphStyle('Body', fontName='CVTimes', fontSize=11.5, leading=15,
+                          alignment=TA_LEFT, spaceAfter=6, textColor=INK,
                           allowWidows=0, allowOrphans=0)
     return {
         'body': body,
         'title': ParagraphStyle('Title', parent=body, fontName='CVTimesBold',
-                                fontSize=16, leading=19.2, alignment=TA_CENTER,
-                                spaceAfter=16, keepWithNext=True),
-        'contact': ParagraphStyle('Contact', parent=body, spaceAfter=0),
+                                fontSize=29, leading=34, textColor=HEADING,
+                                spaceAfter=12, keepWithNext=True),
+        'contact': ParagraphStyle('Contact', parent=body, fontSize=11.5, leading=16,
+                                  spaceAfter=0),
         'section': ParagraphStyle('Section', parent=body, fontName='CVTimesBold',
-                                  fontSize=14, leading=16.8, spaceBefore=20,
-                                  spaceAfter=14, keepWithNext=True),
+                                  fontSize=15, leading=19, spaceBefore=17, spaceAfter=3,
+                                  textColor=HEADING, keepWithNext=True),
         'subsection': ParagraphStyle('Subsection', parent=body,
                                      fontName='CVTimesBoldItalic',
-                                     spaceBefore=13.8, spaceAfter=10,
+                                     spaceBefore=9, spaceAfter=4, textColor=HEADING,
                                      keepWithNext=True),
-        'degree': ParagraphStyle('Degree', parent=body, spaceAfter=0),
-        'date': ParagraphStyle('Date', parent=body, spaceAfter=0),
-        'citation': ParagraphStyle('Citation', parent=body, leftIndent=42,
-                                   firstLineIndent=-42, spaceAfter=13.8),
-        'role': ParagraphStyle('Role', parent=body, fontName='CVTimesBoldItalic',
-                               spaceAfter=0, keepWithNext=True),
-        'institution': ParagraphStyle('Institution', parent=body, spaceAfter=6,
-                                      keepWithNext=True),
-        'summary': ParagraphStyle('Summary', parent=body, spaceAfter=0),
-        'bullet': ParagraphStyle('Bullet', parent=body, leftIndent=14,
-                                 bulletIndent=0, bulletFontName='CVTimes',
-                                 bulletFontSize=12, spaceAfter=4),
-        'skill': ParagraphStyle('Skill', parent=body, spaceAfter=6),
-        'note': ParagraphStyle('Note', parent=body, fontSize=10, leading=12,
-                               spaceBefore=0, spaceAfter=0),
+        'entry': ParagraphStyle('Entry', parent=body, spaceAfter=0),
+        'date': ParagraphStyle('Date', parent=body, fontSize=10.5,
+                               alignment=TA_RIGHT, textColor=MUTED, spaceAfter=0),
+        'citation': ParagraphStyle('Citation', parent=body, leftIndent=15,
+                                   firstLineIndent=-15, spaceAfter=6),
+        'detail': ParagraphStyle('Detail', parent=body, spaceAfter=0),
+        'skill': ParagraphStyle('Skill', parent=body, spaceAfter=4),
+        'note': ParagraphStyle('Note', parent=body, fontSize=10, leading=13,
+                               textColor=MUTED, spaceAfter=0),
     }
 
 
@@ -84,9 +82,12 @@ def inline(text):
     return ''.join(result)
 
 
+def entry_blocks(text):
+    return [part.strip() for part in re.split(r'(?m)^- ', text)[1:]]
+
+
 def entries(text):
-    return [re.sub(r'\s*\n\s*', ' ', part).strip()
-            for part in re.split(r'(?m)^- ', text)[1:]]
+    return [re.sub(r'\s*\n\s*', ' ', part) for part in entry_blocks(text)]
 
 
 def read_sections(path):
@@ -110,20 +111,26 @@ def build(output, updated, font_dir):
     config = tomllib.loads((ROOT / 'content/config.toml').read_text(encoding='utf-8'))
     name = config['author']['name']
     email = config['social']['email']
-    site_url = 'https://jasperyang122.github.io/'
     orcid = re.search(r'\d{4}-\d{4}-\d{4}-[\dX]{4}', config['social']['orcid']).group(0)
 
     def para(text, style='body'):
-        return Paragraph(inline(text), styles[style])
+        markup = inline(text)
+        markup = re.sub(r'(<b>\[(?:SSCI|SCIE), JCR Q1\]</b>)',
+                        r'<nobr>\1</nobr>', markup)
+        return Paragraph(markup, styles[style])
 
     def chrome(canvas, doc):
         canvas.saveState()
-        canvas.setFillColor(colors.black)
+        canvas.setFillColor(MUTED)
+        canvas.setStrokeColor(LINE)
+        canvas.setLineWidth(0.5)
         canvas.setFont('CVTimes', 10)
         if doc.page > 1:
-            canvas.drawString(45, PAGE_H - 50, name)
-        canvas.drawCentredString(PAGE_W / 2, 23, str(doc.page))
-        canvas.drawRightString(PAGE_W - RIGHT, 23,
+            canvas.drawString(LEFT, PAGE_H - 33, name)
+            canvas.drawRightString(PAGE_W - RIGHT, PAGE_H - 33, 'Curriculum Vitae')
+        canvas.line(LEFT, 48, PAGE_W - RIGHT, 48)
+        canvas.drawString(LEFT, 33, str(doc.page))
+        canvas.drawRightString(PAGE_W - RIGHT, 33,
                                'Last updated: ' + updated.strftime('%B %d, %Y').replace(' 0', ' '))
         canvas.restoreState()
 
@@ -136,70 +143,77 @@ def build(output, updated, font_dir):
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0,
                   id='body')
     doc.addPageTemplates(PageTemplate(id='Academic', frames=[frame], onPage=chrome))
-    story = [para('Jielun (Jasper) YANG', 'title')]
+    story = [para(name, 'title')]
 
-    # Explicit breaks are limited to this identity block; source content is
-    # wrapped by the layout engine throughout the CV.
-    contact_left = Paragraph('Ph.D. Student<br/>School of Management<br/>'
-                             'Harbin Institute of Technology<br/>Harbin, China', styles['contact'])
-    contact_right = Table([
-        [para('E-mail:', 'contact'), para(f'[{email}](mailto:{email})', 'contact')],
-        [para('ORCID:', 'contact'), para(f'[{orcid}](https://orcid.org/{orcid})', 'contact')],
-        [para('Website:', 'contact'), para(f'[jasperyang122.github.io]({site_url})', 'contact')],
-    ], colWidths=[54, WIDTH - 215 - 54])
     zero_padding = TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0),
                                ('RIGHTPADDING', (0, 0), (-1, -1), 0),
                                ('TOPPADDING', (0, 0), (-1, -1), 0),
                                ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
                                ('VALIGN', (0, 0), (-1, -1), 'TOP')])
-    contact_right.setStyle(zero_padding)
-    contact = Table([[contact_left, contact_right]], colWidths=[215, WIDTH - 215])
+    contact_left = [para('**Ph.D. Student**', 'contact'),
+                    para('School of Management, Harbin Institute of Technology', 'contact'),
+                    para('Harbin, China', 'contact')]
+    contact_right = [para(f'Email: [{email}](mailto:{email})', 'contact'),
+                     para(f'ORCID: [{orcid}](https://orcid.org/{orcid})', 'contact'),
+                     para(f'Website: [jasperyang122.github.io]({SITE_URL})', 'contact')]
+    contact = Table([[contact_left, contact_right]], colWidths=[274, WIDTH - 274])
     contact.setStyle(zero_padding)
-    story.extend([contact, Spacer(1, 6), para('Education', 'section')])
+    story.append(contact)
+
+    def section(title):
+        rule = HRFlowable(width='100%', thickness=0.5, color=LINE, spaceAfter=8)
+        rule.keepWithNext = True
+        story.extend([para(title, 'section'), rule])
+
+    def dated_entry(title, dates, details, gap=13):
+        table = Table([[para(title, 'entry'), para(dates, 'date')]],
+                      colWidths=[WIDTH - 105, 105])
+        table.setStyle(zero_padding)
+        return KeepTogether([table, *[para(item, 'detail') for item in details],
+                             Spacer(1, gap)])
+
+    def dated_list(title):
+        section(title)
+        for item in entry_blocks(sections[title]):
+            label, detail = item.split('\n', 1)
+            label, dates = re.fullmatch(r'\*\*(.+?)\*\*, (.+)', label).groups()
+            story.append(dated_entry(f'**{label}**', dates, [' '.join(detail.split())]))
+
+    section('Research Interests')
+    interests = entries(sections['Research Interests'])
+    story.append(Paragraph('<br/>'.join(inline(item) for item in interests), styles['body']))
+
+    section('Education')
 
     for record in re.split(r'(?m)^### ', sections['Education'])[1:]:
         institution, content = record.split('\n', 1)
         degree, dates = re.search(r'\*\*(.+), (\d{2}/\d{4}.+?)\*\*', content).groups()
-        start, end = re.split(r'\s+[–-]\s+', dates)
-        date_p = Paragraph(escape(start) + ' -<br/>' + escape(end), styles['date'])
-        right = [para(degree, 'degree'), para(institution.strip(), 'degree')]
-        for item in entries(content):
-            if item.startswith('Joint doctoral training:') and ', hosted by ' in item:
-                training, host = item.split(', hosted by ', 1)
-                right.append(Paragraph(inline(training + ',') + '<br/>'
-                                       + inline('hosted by ' + host), styles['degree']))
-            else:
-                right.append(para(item, 'degree'))
-        table = Table([[date_p, right]], colWidths=[81, WIDTH - 81])
-        table.setStyle(zero_padding)
-        story.append(KeepTogether([table, Spacer(1, 13.8)]))
+        story.append(dated_entry(f'**{degree}**', dates,
+                                 [institution.strip(), *entries(content)], gap=6))
 
-    story.append(para('Research Interests', 'section'))
-    interests = entries(sections['Research Interests'])
-    story.append(Paragraph('<br/>'.join(inline(item) for item in interests), styles['body']))
-    story.append(para('Publications and Manuscripts', 'section'))
+    section('Publications and Manuscripts')
     for group in re.split(r'(?m)^### ', sections['Publications and Manuscripts'])[1:]:
         title, content = group.split('\n', 1)
         content = content.split(r'\* Corresponding author.')[0]
-        block = [para(title.strip(), 'subsection')]
-        block.extend(para(item, 'citation') for item in entries(content))
-        story.append(KeepTogether(block))
+        story.append(para(title.strip(), 'subsection'))
+        for item in entries(content):
+            story.append(KeepTogether([para(item, 'citation')]))
     story.append(para(r'\* Corresponding author.', 'note'))
 
-    story.append(para('Research Experience', 'section'))
+    story.append(PageBreak())
+    dated_list('Conference Presentations')
+
+    section('Research Experience')
     records = re.split(r'(?m)^### ', sections['Research Experience'])[1:]
-    for index, record in enumerate(records):
+    for record in records:
         institution, content = record.split('\n', 1)
         role, unit, dates = re.search(r'\*\*(Research Assistant), (.+), (\d{2}/\d{4}.+?)\*\*', content).groups()
-        block = []
-        if index:
-            block.append(Spacer(1, 13.8))
-        block.extend([para(f'{role} ({dates})', 'role'),
-                       para(f'{unit}, {institution.strip()}', 'institution')])
-        block.extend(para(item, 'summary') for item in entries(content))
-        story.append(KeepTogether(block))
+        story.append(dated_entry(f'**{role}, {institution.strip()}**', dates,
+                                 [unit, *entries(content)]))
 
-    story.append(para('Research Methods and Skills', 'section'))
+    dated_list('Selected Honors')
+
+    section('Research Methods and Skills')
     for item in entries(sections['Research Methods and Skills']):
         story.append(para(item, 'skill'))
     doc.build(story)
@@ -208,9 +222,8 @@ def build(output, updated, font_dir):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--updated', default='2026-10-22')
+    parser.add_argument('--updated', default=DEFAULT_UPDATED)
     parser.add_argument('--font-dir', type=Path, default=Path('C:/Windows/Fonts'))
-    parser.add_argument('--output', type=Path,
-                        default=ROOT / 'public/cv/Jielun-Yang-CV-2026-10-22-ranked.pdf')
+    parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     build(args.output, datetime.date.fromisoformat(args.updated), args.font_dir)

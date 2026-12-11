@@ -1,34 +1,30 @@
 # English CV
 
-The current PDF is generated from `cv.md` by `build_pdf.py`. Edit this Markdown
-file to update the CV. Research interests follow education; research experience
-gives roles, institutions, dates and brief research summaries.
+The website PDF is generated from `cv.md` by `build_pdf.py`. Edit the Markdown
+to update the CV. Keep the separate print version out of `public/`.
 
-The layout follows the user-provided WONGMYH-CV.pdf reference: A4 pages,
-centered Times New Roman bold name, two-column contact block, 12-point Times New Roman
-body text, 14-point mixed-case section headings, date column for education,
-hanging citations, and running name and update-date furniture. It has no fixed
-page count and does not import biographical claims from the reference. All text
-uses the Times New Roman family. The joint doctoral training host starts on a
-new line after the expected date.
+The layout uses A4 pages, 11.5-point Times New Roman body text, a two-column
+contact block with a website link, and a right-aligned date column. Research
+interests precede education and publications. Conference presentations start on
+a new page, followed by research experience, selected honors, and skills.
 
-Update the Markdown first, then use the bundled Python runtime with ReportLab:
+Update the Markdown first, then use Python with ReportLab and the installed
+Times New Roman fonts. For the current release:
 
 ```powershell
-& 'C:\Users\Jasper\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' documents/cv/build_pdf.py --updated 2026-10-22
+python documents/cv/build_pdf.py
+python documents/cv/check_pdf.py --pages 2
 ```
 
-Render every PDF page and inspect typography, wrapping, section spacing and page
-breaks. Check that the citations, correspondence markers and contact links remain
-correct. Published citations carry verified indexing and JCR quartile labels,
-not DOI links. The joint doctoral training label is regular weight; its
-university and host are plain text. Ranking evidence and the verification date
-are recorded in `journal_rankings.json`. Do not infer a ranking for a paper
-from the journal to which it has been submitted.
+For later versions, specify a date and output path with `--updated` and
+`--output`, then pass the corresponding `--updated` and `--pdf` values to the
+checker. Render every page and inspect wrapping, section headings, dates, and
+links. The conference list distinguishes accepted presentations from completed
+ones. Published citations retain indexing and JCR quartile labels recorded in
+`journal_rankings.json`.
 
 Update `content/cv.md` to point to the verified PDF. Publication
 still requires the user's instruction to publish.
 
-The DOCX in this directory is the earlier Word-template draft, not the source
-of the current reference-based PDF. Earlier PDFs are drafts and should not be
-staged for website publication.
+Earlier drafts are not the source of the website PDF and should not be staged
+for publication.
